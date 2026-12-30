@@ -1,0 +1,21 @@
+{
+  "name": "merchandise-preorder-system",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build --workspaces",
+    "test": "npm test -w backend",
+    "db:setup": "npm run setup -w backend"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "concurrently": "^9.2.1",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
+  }
+}

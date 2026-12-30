@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  VOLUNTEER
+  ADMIN
+}
+
+enum CampaignState {
+  DRAFT
+  OPEN
+  CLOSED
+  COMPLETED
+}
+
+enum Provider {
+  RAZORPAY
+  CASHFREE
+}
+
+enum OrderState {
+  OPEN
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PayState {
+  PENDING
+  FAILED
+  PAID
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum Attempt {
+  INITIATED
+  PENDING
+  AUTHORIZED
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum RefundState {
+  REQUESTED
+  PROCESSING
+  SUCCESS
+  FAILED
+}
+
+enum Pickup {
+  READY
+  BLOCKED
+  COLLECTED
+  REVOKED
+}
+
+enum Processing {
+  RECEIVED
+  PROCESSED
+  FAILED
+}
+
+enum Method {
+  UPI
+  CARD
+  NETBANKING
+  WALLET
+  OTHER
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+  fullName     String
+  email        String       @unique
+  phone        String?
+  passwordHash String?
+  role         Role         @default(CUSTOMER)
+  isActive     Boolean      @default(true)
+  orders       Order[]
+  refunds      Refund[]
+  collections  Collection[]
+  logs         AuditLog[]
+
+  @@map("users")
+}
+
+model Campaign {
+  id              String        @id @default(uuid()) @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  name            String
+  description     String?
+  opensAt         DateTime      @db.Timestamptz(3)
+  closesAt        DateTime      @db.Timestamptz(3)
+  collectionStart DateTime?     @db.Timestamptz(3)
+  collectionEnd   DateTime?     @db.Timestamptz(3)
+  status          CampaignState @default(DRAFT)
+  products        Product[]
+  orders          Order[]
+
+  @@map("preorder_campaigns")
+}
+
+model Product {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  campaignId  String    @db.Uuid
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  name        String
+  description String
+  category    String
+  basePrice   Int
+  imageUrl    String
+  tile        Int
+  isActive    Boolean   @default(true)
+  variants    Variant[]
+
+  @@unique([campaignId, name])
+  @@map("products")
+}
+
+model Variant {
+  id            String      @id @default(uuid()) @db.Uuid
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
+  productId     String      @db.Uuid
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku           String      @unique
+  size          String
+  color         String
+  priceOverride Int?
+  isActive      Boolean     @default(true)
+  items         OrderItem[]
+
+  @@unique([productId, size, color])
+  @@map("product_variants")
+}
+
+model Order {
+  id            String         @id @default(uuid()) @db.Uuid
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  orderNumber   String         @unique
+  userId        String         @db.Uuid
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  campaignId    String         @db.Uuid
+  campaign      Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  checkoutKey   String         @unique @db.Uuid
+  totalAmount   Int
+  currency      String         @default("INR") @db.Char(3)
+  paymentStatus PayState       @default(PENDING)
+  orderStatus   OrderState     @default(OPEN)
+  paidAt        DateTime?      @db.Timestamptz(3)
+  items         OrderItem[]
+  gatewayOrders GatewayOrder[]
+  receipt       Receipt?
+  collection    Collection?
+
+  @@index([userId, createdAt])
+  @@index([campaignId, paymentStatus])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  orderId     String   @db.Uuid
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  variantId   String   @db.Uuid
+  variant     Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  productName String
+  size        String
+  color       String
+  quantity    Int
+  unitPrice   Int
+
+  @@unique([orderId, variantId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+model GatewayOrder {
+  id             String    @id @default(uuid()) @db.Uuid
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  orderId        String    @db.Uuid
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider       Provider
+  gatewayOrderId String?
+  amount         Int
+  currency       String    @default("INR") @db.Char(3)
+  status         Attempt   @default(INITIATED)
+  idempotencyKey String    @unique @db.Uuid
+  expiresAt      DateTime? @db.Timestamptz(3)
+  payments       Payment[]
+
+  @@unique([provider, gatewayOrderId])
+  @@unique([id, provider])
+  @@index([orderId])
+  @@map("gateway_orders")
+}
+
+model Payment {
+  id                String         @id @default(uuid()) @db.Uuid
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  gatewayOrderId    String         @db.Uuid
+  gatewayOrder      GatewayOrder   @relation(fields: [gatewayOrderId, provider], references: [id, provider], onDelete: Restrict)
+  provider          Provider
+  providerPaymentId String
+  amount            Int
+  currency          String         @default("INR") @db.Char(3)
+  paymentMethod     Method?
+  status            Attempt        @default(INITIATED)
+  failureReason     String?
+  verifiedAt        DateTime?      @db.Timestamptz(3)
+  refunds           Refund[]
+  receipt           Receipt?
+  events            WebhookEvent[]
+
+  @@unique([provider, providerPaymentId])
+  @@index([gatewayOrderId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Refund {
+  id               String      @id @default(uuid()) @db.Uuid
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @db.Timestamptz(3)
+  paymentId        String      @db.Uuid
+  payment          Payment     @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  providerRefundId String?
+  idempotencyKey   String      @unique @db.Uuid
+  amount           Int
+  reason           String
+  status           RefundState @default(REQUESTED)
+  approvedById     String      @db.Uuid
+  approvedBy       User        @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  processedAt      DateTime?   @db.Timestamptz(3)
+
+  @@unique([paymentId, providerRefundId])
+  @@map("refunds")
+}
+
+model Receipt {
+  id            String    @id @default(uuid()) @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  orderId       String    @unique @db.Uuid
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  paymentId     String    @unique @db.Uuid
+  payment       Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  receiptNumber String    @unique
+  amount        Int
+  pdfUrl        String?
+  generatedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  emailSentAt   DateTime? @db.Timestamptz(3)
+
+  @@map("receipts")
+}
+
+model Collection {
+  id            String    @id @default(uuid()) @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  orderId       String    @unique @db.Uuid
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  tokenHash     String    @unique
+  status        Pickup    @default(READY)
+  collectedById String?   @db.Uuid
+  collectedBy   User?     @relation(fields: [collectedById], references: [id], onDelete: Restrict)
+  counterNumber String?
+  collectedAt   DateTime? @db.Timestamptz(3)
+  revokedAt     DateTime? @db.Timestamptz(3)
+
+  @@map("collections")
+}
+
+model WebhookEvent {
+  id               String     @id @default(uuid()) @db.Uuid
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+  provider         Provider
+  eventKey         String
+  eventType        String
+  paymentId        String?    @db.Uuid
+  payment          Payment?   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payload          Json
+  processingStatus Processing @default(RECEIVED)
+  receivedAt       DateTime   @default(now()) @db.Timestamptz(3)
+  processedAt      DateTime?  @db.Timestamptz(3)
+  errorMessage     String?
+
+  @@unique([provider, eventKey])
+  @@index([processingStatus])
+  @@map("webhook_events")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  userId     String?  @db.Uuid
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action     String
+  entityType String
+  entityId   String   @db.Uuid
+  metadata   Json?
+
+  @@index([entityId, createdAt])
+  @@map("audit_logs")
+}

@@ -1,0 +1,26 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "test": "tsx --test tests/*.test.ts",
+    "setup": "prisma generate && prisma migrate deploy && prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "express": "^5.1.0",
+    "helmet": "^8",
+    "dotenv": "^17",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "tsx": "^4",
+    "@types/express": "^5"
+  }
+}
