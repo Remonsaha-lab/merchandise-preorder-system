@@ -410,3 +410,202 @@ dialog .primary {
     min-width: 31px;
   }
 }
+a {
+  color: #1e509a;
+  font-weight: 600;
+}
+a:hover {
+  text-decoration: underline;
+}
+.accountLink,
+.panel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.accountLink {
+  color: inherit;
+}
+.accountLink span {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 24px;
+  margin-top: 26px;
+  align-items: start;
+}
+.panel {
+  background: white;
+  border: 1px solid #dee6f1;
+  border-radius: 16px;
+  padding: 26px;
+  box-shadow: 0 4px 14px #173e6d08;
+  overflow-wrap: anywhere;
+}
+.panel > * + *,
+.panel form > * + * {
+  margin-top: 17px;
+}
+.panel .primary {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 650;
+  height: 46px;
+}
+.panel label:not(.check) {
+  display: grid;
+  font-weight: 600;
+  gap: 6px;
+}
+.panel input:not([type="checkbox"]),
+.panel select {
+  font-weight: 400;
+  border: 1px solid #ccd9ea;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #fbfcff;
+  min-width: 0;
+}
+.panel input:focus {
+  outline: 2px solid #008c90;
+  outline-offset: 1px;
+}
+.panel input:disabled {
+  background: #eff3f8;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #008c90;
+}
+.check {
+  align-items: flex-start;
+  color: #435c78;
+}
+.account {
+  width: min(100%, 460px);
+  margin: 1.5vh auto;
+  padding: 32px;
+}
+.account h1 {
+  font-size: 29px;
+  letter-spacing: -1px;
+}
+.account > svg {
+  width: 44px;
+  height: 44px;
+  color: #21528c;
+  background: #eaf2ff;
+  border-radius: 12px;
+  padding: 10px;
+}
+.alert {
+  background: #fff0e9;
+  color: #982c13;
+  padding: 14px;
+  border-radius: 9px;
+  margin-bottom: 16px;
+}
+.total {
+  border-top: 1px solid #dee6f1;
+  padding-top: 18px;
+}
+.panel .line {
+  gap: 16px;
+}
+.panel .photo {
+  min-width: 64px;
+  max-width: 112px;
+}
+.panel .line .row {
+  margin-top: 10px;
+}
+.panel .line .step {
+  margin: 0;
+  height: 41px;
+}
+.filters {
+  margin: 22px 0;
+}
+.history {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: inherit;
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+.history > div {
+  flex: 1;
+  min-width: 170px;
+}
+.history > * {
+  margin: 0;
+}
+.panel .date {
+  width: fit-content;
+}
+.grow {
+  min-width: 0;
+}
+@media (max-width: 880px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .accountLink span {
+    display: none;
+  }
+  .panel {
+    padding: 18px;
+  }
+  .panel .line {
+    gap: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .panel .line .row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .panel .line h2 {
+    font-size: 15px;
+  }
+  .panel .photo {
+    min-width: 48px;
+  }
+  .panel select {
+    padding: 7px;
+  }
+  .panel .line .step {
+    height: 34px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 31px;
+    height: 31px;
+  }
+  nav {
+    gap: 9px;
+  }
+  .bag {
+    gap: 5px;
+  }
+  .account {
+    padding: 20px;
+  }
+  .panel h2 {
+    font-size: 16px;
+  }
+  .history {
+    gap: 10px;
+  }
+}

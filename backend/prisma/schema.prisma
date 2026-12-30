@@ -33,6 +33,7 @@ enum OrderState {
 }
 
 enum PayState {
+  EXPIRED
   PENDING
   FAILED
   PAID
@@ -78,24 +79,30 @@ enum Method {
 }
 
 model User {
-  id           String       @id @default(uuid()) @db.Uuid
-  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
-  fullName     String
-  email        String       @unique
-  phone        String?
-  passwordHash String?
-  role         Role         @default(CUSTOMER)
-  isActive     Boolean      @default(true)
-  orders       Order[]
-  refunds      Refund[]
-  collections  Collection[]
-  logs         AuditLog[]
+  emailVerifiedAt DateTime?    @db.Timestamptz(3)
+  lastLoginAt     DateTime?    @db.Timestamptz(3)
+  sessions        Session[]
+  tokens          AuthToken[]
+  carts           Cart[]
+  id              String       @id @default(uuid()) @db.Uuid
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  fullName        String
+  email           String       @unique
+  phone           String?
+  passwordHash    String?
+  role            Role         @default(CUSTOMER)
+  isActive        Boolean      @default(true)
+  orders          Order[]
+  refunds         Refund[]
+  collections     Collection[]
+  logs            AuditLog[]
 
   @@map("users")
 }
 
 model Campaign {
+  carts           Cart[]
   id              String        @id @default(uuid()) @db.Uuid
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
@@ -132,6 +139,7 @@ model Product {
 }
 
 model Variant {
+  cartItems     CartItem[]
   id            String      @id @default(uuid()) @db.Uuid
   createdAt     DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
@@ -149,25 +157,37 @@ model Variant {
 }
 
 model Order {
-  id            String         @id @default(uuid()) @db.Uuid
-  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
-  orderNumber   String         @unique
-  userId        String         @db.Uuid
-  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  campaignId    String         @db.Uuid
-  campaign      Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  checkoutKey   String         @unique @db.Uuid
-  totalAmount   Int
-  currency      String         @default("INR") @db.Char(3)
-  paymentStatus PayState       @default(PENDING)
-  orderStatus   OrderState     @default(OPEN)
-  paidAt        DateTime?      @db.Timestamptz(3)
-  items         OrderItem[]
-  gatewayOrders GatewayOrder[]
-  receipt       Receipt?
-  collection    Collection?
+  customerName      String?
+  customerEmail     String?
+  customerPhone     String?
+  collegeName       String?
+  registrationId    String?
+  sourceCartId      String?        @db.Uuid
+  sourceCart        Cart?          @relation(fields: [sourceCartId], references: [id], onDelete: Restrict)
+  sourceCartVersion Int?
+  paymentExpiresAt  DateTime?      @db.Timestamptz(3)
+  termsAcceptedAt   DateTime?      @db.Timestamptz(3)
+  requestHash       String?
+  id                String         @id @default(uuid()) @db.Uuid
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  orderNumber       String         @unique
+  userId            String         @db.Uuid
+  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  campaignId        String         @db.Uuid
+  campaign          Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  checkoutKey       String         @unique @db.Uuid
+  totalAmount       Int
+  currency          String         @default("INR") @db.Char(3)
+  paymentStatus     PayState       @default(PENDING)
+  orderStatus       OrderState     @default(OPEN)
+  paidAt            DateTime?      @db.Timestamptz(3)
+  items             OrderItem[]
+  gatewayOrders     GatewayOrder[]
+  receipt           Receipt?
+  collection        Collection?
 
+  @@unique([sourceCartId, sourceCartVersion])
   @@index([userId, createdAt])
   @@index([campaignId, paymentStatus])
   @@map("orders")
@@ -323,4 +343,69 @@ model AuditLog {
 
   @@index([entityId, createdAt])
   @@map("audit_logs")
+}
+
+model Session {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  userAgent  String?
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum Purpose {
+  VERIFY
+  RESET
+}
+
+model AuthToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  purpose   Purpose
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+model Cart {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  campaignId String     @db.Uuid
+  campaign   Campaign   @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  version    Int        @default(1)
+  mergeKeys  String[]   @default([])
+  items      CartItem[]
+  orders     Order[]
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, campaignId])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @db.Uuid
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variantId String   @db.Uuid
+  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  quantity  Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([cartId, variantId])
+  @@map("cart_items")
 }
