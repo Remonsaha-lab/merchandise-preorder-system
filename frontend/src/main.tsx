@@ -615,7 +615,7 @@ function App() {
             "/login",
             "/profile",
             "/change-password",
-            "/verify-email",
+
             "/reset-password",
             "/forgot-password",
           ].includes(path) ? (

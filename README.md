@@ -10,6 +10,8 @@ Part 5 adds full merchandise refunds before pickup, administrator approval, gate
 
 ![Desktop preview](docs/storefront.jpg)
 
+[Send real verification codes with Google Apps Script](docs/google-mail.md)
+
 ## Local setup
 
 Use Node 24 LTS, npm and PostgreSQL. Create an empty development database owned by your local application role. In PowerShell run the following from the repository root.
@@ -75,17 +77,17 @@ For future schema changes run `npx prisma migrate dev --name change_name` in bac
 
 1. Upgrade an existing checkout with `npm ci` and `npm run db:setup` after stopping any running development servers. The migrations retain existing orders. Keep your existing backend/.env.
 2. Run `npm run dev`. Add a size to your bag and choose **Sign in to checkout**. Create an account using a test email, a 10-digit Indian mobile number and a password of at least 15 characters.
-3. Without SMTP, local email messages are private text files in `backend/.mail/`. Open the latest VERIFY message and paste its complete link into the same browser, including the fragment. Confirm your password, then sign in. RESET messages work the same way. These files contain one-time secrets. Keep them private and remove test messages after use.
+3. Without Google Apps Script or SMTP, local email messages are private text files in `backend/.mail/`. Enter the six-digit code from the latest VERIFY message on the registration page. You can refresh the same tab. Resend code becomes available 60 seconds after each request. After verification, sign in. RESET messages still contain a password reset link. These files contain one-time secrets. Keep them private and remove test messages after use.
 4. Review the merged bag, edit quantities or sizes and proceed to checkout. Confirm the details and acknowledgement. The server records an unpaid order with a 15-minute deadline. Pick Razorpay or Cashfree, choose Simulate and try Failure → Retry → Success in local mode. Use a new order for the other provider. No money changes hands and no collection QR is issued.
 5. Select your profile and **My orders** to inspect or cancel an eligible unpaid order. Sign out to return to guest shopping.
 
-For SMTP, set SMTP_URL and MAIL_FROM in backend/.env and restart. Set APP_ORIGIN to the exact frontend origin without a trailing slash. Production requires an HTTPS origin and SMTP. Serve the SPA and /api from the same origin with a history fallback. The local development UI uses http://127.0.0.1:5173. Verification links expire in 24 hours, reset links in 15 minutes and sessions after 7 days or 30 with Remember me.
+For inbox delivery, set SMTP_URL and MAIL_FROM in backend/.env and restart. Use the SMTP credentials issued by your provider and its authorized sender address. Run `npm run mail:check -w backend` to check the connection without sending an email. An example configuration is `SMTP_URL=smtps://USER:URL_ENCODED_SECRET@smtp.example.com:465` and `MAIL_FROM=sender@example.com`. Keep credentials out of Git. Local messages are never forwarded automatically. Select Resend code after changing mail settings. Set APP_ORIGIN to the exact frontend origin without a trailing slash. Production requires an HTTPS origin and SMTP. Serve the SPA and /api from the same origin with a history fallback. The local development UI uses http://127.0.0.1:5173. Registration codes expire in 10 minutes or after five incorrect guesses, reset links in 15 minutes and sessions after 7 days or 30 with Remember me.
 
 ## API notes
 
 All writes require JSON, the configured Origin and the custom header `X-Campus: 1`. Use the HttpOnly session cookie from login. Guest selections stay in the browser. Account bags are scoped to the first open campaign by closing date. Saved favourites remain browser-local.
 
-- /api/auth supports POST register, verify-email, login, logout, forgot-password, reset-password and change-password, GET me and PATCH profile. Registration always assigns CUSTOMER.
+- /api/auth supports POST register, resend-verification, verify-email, login, logout, forgot-password, reset-password and change-password, GET me and PATCH profile. Registration always assigns CUSTOMER.
 - GET /api/cart returns cartId and cartVersion. Send both in every cart mutation. POST /api/cart/items adds variantId and quantity. PATCH or DELETE /api/cart/items/:variantId edits or removes a line. DELETE /api/cart clears the bag. POST /api/cart/merge accepts items and a reusable mergeKey UUID.
 - GET /api/checkout/preview returns a quote and totalAmount in paise. POST /api/orders takes cartId, cartVersion, quote, expectedTotal, checkoutKey UUID, customer and termsAccepted. Reuse the same request on a network retry. A changed request or stale cart returns 409. A new order, item snapshots, cart clearing and audit entry commit together.
 - GET /api/orders and GET /api/orders/:id are owner-only. POST /api/orders/:id/cancel cancels an open unpaid order without a gateway attempt.

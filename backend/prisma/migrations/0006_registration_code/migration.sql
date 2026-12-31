@@ -1,0 +1,3 @@
+ALTER TABLE "auth_tokens"
+  ADD COLUMN "codeHash" TEXT,
+  ADD COLUMN "attempts" INTEGER NOT NULL DEFAULT 0;

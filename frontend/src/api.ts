@@ -2,6 +2,7 @@ export class Failure extends Error {
   constructor(
     public status: number,
     msg: string,
+    public retryAfter = 0,
   ) {
     super(msg);
   }
@@ -17,7 +18,12 @@ export async function api<T>(
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Failure(res.status, data.error || "Please try again.");
+  if (!res.ok)
+    throw new Failure(
+      res.status,
+      data.error || "Please try again.",
+      Number(res.headers.get("Retry-After")) || 0,
+    );
   return data;
 }
 export type User = {

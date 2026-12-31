@@ -1,10 +1,12 @@
-import { Router, type RequestHandler } from "express";
+import { googleConfig, googleMail } from "./google-mail.js";
+import { randomInt } from "node:crypto";
+import { Router, type Response, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { hash, verify } from "@node-rs/argon2";
 import { z } from "zod";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createTransport } from "nodemailer";
-import type { Purpose } from "@prisma/client";
+import type { Purpose, Prisma } from "@prisma/client";
 import {
   db,
   secret,
@@ -33,32 +35,59 @@ const fallback = encode(secret());
 const mail = process.env.SMTP_URL
   ? createTransport(process.env.SMTP_URL)
   : null;
-async function send(id: string, to: string, purpose: Purpose) {
-  const raw = secret(),
-    reset = purpose === "RESET";
+async function deliver(to: string, purpose: Purpose, value: string) {
+  const reset = purpose === "RESET";
   const subject = reset
     ? "Reset your Campus Supply password"
-    : "Verify your Campus Supply email";
-  const link =
-    origin + (reset ? "/reset-password" : "/verify-email") + "#" + raw;
-  await db.authToken.create({
-    data: {
-      userId: id,
-      tokenHash: digest(raw),
-      purpose,
-      expiresAt: new Date(Date.now() + (reset ? 900000 : 86400000)),
-    },
-  });
-  const text =
-    subject +
-    "\n\n" +
-    link +
-    "\n\nExpires in " +
-    (reset ? "15 minutes" : "24 hours") +
-    ". Ignore this if you did not request it.";
-  if (mail)
-    await mail.sendMail({ from: process.env.MAIL_FROM, to, subject, text });
-  else {
+    : "Your Campus Supply verification code";
+  const instructions = reset
+    ? "Open the link to reset your password within 15 minutes."
+    : "Enter this code on the registration page within 10 minutes. Never share this code.";
+  const text = [
+    subject,
+    "",
+    value,
+    "",
+    instructions,
+    "Ignore this message if you did not request it.",
+  ].join("\n");
+  if (mail) {
+    const content = reset
+      ? '<a href="' +
+        new URL(value).href.replaceAll("&", "&amp;").replaceAll('"', "&quot;") +
+        '">Reset password</a>'
+      : '<p style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#174b91">' +
+        value +
+        "</p>";
+    const html =
+      '<div style="font-family:Arial,sans-serif;color:#14315a"><h2>' +
+      subject +
+      "</h2>" +
+      content +
+      "<p>" +
+      instructions +
+      "</p><p>Ignore this message if you did not request it.</p></div>";
+    check(
+      process.env.MAIL_FROM,
+      "Email delivery is missing a sender address. Contact the organiser.",
+      503,
+    );
+    try {
+      await mail.sendMail({
+        from: process.env.MAIL_FROM,
+        to,
+        subject,
+        text,
+        html,
+      });
+    } catch {
+      check(
+        false,
+        "The email service could not send your message. Please try again in a minute or contact the organiser.",
+        503,
+      );
+    }
+  } else {
     await mkdir(".mail", { recursive: true, mode: 0o700 });
     await writeFile(
       ".mail/" +
@@ -107,61 +136,191 @@ const mailLimit = rateLimit({
   limit: 12,
   message: { error: "Please wait before requesting more emails." },
 });
+
+const newCode = () => randomInt(1000000).toString().padStart(6, "0");
+const cooldown = 60000;
+function enforceCooldown(res: Response, until?: Date | null) {
+  const seconds = until ? Math.ceil((until.getTime() - Date.now()) / 1000) : 0;
+  if (seconds > 0) {
+    res.set("Retry-After", String(seconds));
+    check(
+      false,
+      "Please wait " + seconds + " seconds before requesting a new code.",
+      429,
+    );
+  }
+}
+const codeData = (challenge: string, code: string) => ({
+  codeHash: digest(challenge + ":" + code),
+  attempts: 0,
+  resendAt: new Date(Date.now() + cooldown),
+  expiresAt: new Date(Date.now() + 600000),
+});
+async function lockUser(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id=${id}::uuid FOR UPDATE`;
+  return tx.user.findUniqueOrThrow({ where: { id } });
+}
 auth.post("/register", mailLimit, async (req, res) => {
   const data = identity.extend({ email, password }).strict().parse(req.body);
-  const passwordHash = await encode(data.password);
-  const user = await db.user.upsert({
-    where: { email: data.email },
-    update: {},
-    create: {
-      fullName: data.fullName,
-      phone: data.phone,
-      email: data.email,
-      passwordHash,
-    },
+  const credentials = {
+    fullName: data.fullName,
+    phone: data.phone,
+    passwordHash: await encode(data.password),
+  };
+  const challenge = secret(),
+    code = newCode();
+  const issued = await db.$transaction(async (tx) => {
+    const initial = await tx.user.upsert({
+      where: { email: data.email },
+      update: {},
+      create: { email: data.email, ...credentials },
+    });
+    const user = await lockUser(tx, initial.id);
+    if (
+      user.emailVerifiedAt ||
+      !user.isActive ||
+      user.role !== "CUSTOMER" ||
+      !user.passwordHash
+    )
+      return false;
+    const previous = await tx.authToken.findFirst({
+      where: { userId: user.id, purpose: "VERIFY", usedAt: null },
+      orderBy: { createdAt: "desc" },
+    });
+    enforceCooldown(res, previous?.resendAt);
+    // Only the latest registration can verify its submitted credentials.
+    await tx.user.update({ where: { id: user.id }, data: credentials });
+    await tx.authToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    await tx.authToken.create({
+      data: {
+        userId: user.id,
+        purpose: "VERIFY",
+        tokenHash: digest(challenge),
+        ...codeData(challenge, code),
+      },
+    });
+    return true;
   });
-  if (!user.emailVerifiedAt && user.isActive && user.passwordHash) {
-    // A previously started registration must not grant access to whoever chose the original password.
-    const matches =
-      user.passwordHash === passwordHash ||
-      (await verify(user.passwordHash, data.password));
-    await send(user.id, user.email, matches ? "VERIFY" : "RESET");
+  const savedLocally = await sendVerification(data.email, code, issued);
+  res.json({ localMail: savedLocally, challenge, retryAfter: cooldown / 1000 });
+});
+async function sendVerification(to: string, code: string, issued = true) {
+  try {
+    const google = googleConfig();
+    if (!issued) return !google && localMail;
+    if (!google) {
+      await deliver(to, "VERIFY", code);
+      return localMail;
+    }
+    await googleMail(google, { type: "verify", to, code });
+    return false;
+  } catch {
+    check(
+      false,
+      "Could not send the verification email. Please try again in a minute or contact the organiser.",
+      503,
+    );
   }
-  res.json({ localMail });
+}
+const invalidCode =
+  "This code is invalid, expired or already used. Request a new code if needed.";
+async function pendingCode(tx: Prisma.TransactionClient, challenge: string) {
+  const tokenHash = digest(challenge);
+  const initial = await tx.authToken.findUnique({ where: { tokenHash } });
+  check(initial?.purpose === "VERIFY" && initial.codeHash, invalidCode, 400);
+  const user = await lockUser(tx, initial.userId);
+  const row = await tx.authToken.findUniqueOrThrow({ where: { tokenHash } });
+  check(
+    !row.usedAt && user.isActive && !user.emailVerifiedAt,
+    invalidCode,
+    400,
+  );
+  return { row, user };
+}
+auth.post("/resend-verification", mailLimit, async (req, res) => {
+  const challenge = token.parse(req.body.challenge),
+    code = newCode();
+  const to = await db.$transaction(async (tx) => {
+    const { row, user } = await pendingCode(tx, challenge);
+    check(
+      row.createdAt.getTime() > Date.now() - 86400000,
+      "Please start registration again.",
+      400,
+    );
+    enforceCooldown(res, row.resendAt);
+    await tx.authToken.update({
+      where: { id: row.id },
+      data: codeData(challenge, code),
+    });
+    return user.email;
+  });
+  const savedLocally = await sendVerification(to, code);
+  res.json({ ok: true, localMail: savedLocally, retryAfter: cooldown / 1000 });
+});
+auth.post("/verify-email", limit, async (req, res) => {
+  const { challenge, code } = z
+    .object({
+      challenge: token,
+      code: z.string().regex(/^\d{6}$/, "Enter all six digits."),
+    })
+    .strict()
+    .parse(req.body);
+  const ok = await db.$transaction(async (tx) => {
+    const { row, user } = await pendingCode(tx, challenge);
+    const now = new Date();
+    check(
+      row.expiresAt > now && row.attempts < 5,
+      "Code expired or attempt limit reached. Request a new code.",
+      400,
+    );
+    if (row.codeHash !== digest(challenge + ":" + code)) {
+      await tx.authToken.update({
+        where: { id: row.id },
+        data: { attempts: { increment: 1 } },
+      });
+      return false;
+    }
+    await tx.authToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    await tx.user.update({
+      where: { id: user.id },
+      data: { emailVerifiedAt: now },
+    });
+    return true;
+  });
+  check(ok, invalidCode, 400);
+  res.json({ ok: true });
 });
 auth.post("/forgot-password", mailLimit, async (req, res) => {
   const user = await db.user.findUnique({
     where: { email: email.parse(req.body.email) },
   });
-  if (user?.isActive && user.passwordHash)
-    await send(user.id, user.email, "RESET");
+  if (user?.isActive && user.passwordHash) {
+    const raw = secret();
+    await db.authToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: digest(raw),
+        purpose: "RESET",
+        expiresAt: new Date(Date.now() + 900000),
+      },
+    });
+    await deliver(user.email, "RESET", origin + "/reset-password#" + raw);
+  }
   res.json({ localMail });
 });
-auth.post(["/reset-password", "/verify-email"], limit, async (req, res) => {
-  const reset = req.path === "/reset-password";
+auth.post("/reset-password", limit, async (req, res) => {
   const tokenHash = digest(token.parse(req.body.token));
-  const passwordHash = reset
-    ? await encode(password.parse(req.body.password))
-    : undefined;
-  if (!reset) {
-    const pending = await db.authToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
-    });
-    check(
-      pending?.user.passwordHash &&
-        (await verify(
-          pending.user.passwordHash,
-          z.string().max(128).parse(req.body.password),
-        )),
-      "Check your verification link and password.",
-      400,
-    );
-  }
+  const passwordHash = await encode(password.parse(req.body.password));
   await db.$transaction(async (tx) => {
     const row = await tx.authToken.findUnique({ where: { tokenHash } });
     const invalid = "This link has expired or already been used.";
-    check(row && row.purpose === (reset ? "RESET" : "VERIFY"), invalid, 400);
+    check(row && row.purpose === "RESET", invalid, 400);
     await tx.$queryRaw`SELECT id FROM users WHERE id=${row.userId}::uuid FOR UPDATE`;
     const now = new Date();
     check(
@@ -177,7 +336,7 @@ auth.post(["/reset-password", "/verify-email"], limit, async (req, res) => {
     await tx.authToken.updateMany({
       where: {
         userId: row.userId,
-        purpose: reset ? undefined : "VERIFY",
+
         usedAt: null,
       },
       data: { usedAt: now },
@@ -186,11 +345,10 @@ auth.post(["/reset-password", "/verify-email"], limit, async (req, res) => {
       where: { id: row.userId },
       data: { emailVerifiedAt: now, passwordHash },
     });
-    if (reset)
-      await tx.session.updateMany({
-        where: { userId: row.userId, revokedAt: null },
-        data: { revokedAt: now },
-      });
+    await tx.session.updateMany({
+      where: { userId: row.userId, revokedAt: null },
+      data: { revokedAt: now },
+    });
   });
   res.json({ ok: true });
 });
@@ -209,7 +367,7 @@ auth.post("/login", limit, async (req, res) => {
   );
   check(
     user.emailVerifiedAt,
-    "Verify your email first. Register again to request a fresh link.",
+    "Verify your email before signing in. Return to Create account to get a new code.",
     403,
   );
   const raw = secret(),

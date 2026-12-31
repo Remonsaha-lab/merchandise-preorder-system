@@ -7,6 +7,8 @@ import "dotenv/config";
 
 test("verified shopper, cart merge, concurrency, ownership, reset and logout", async (t) => {
   process.env.SMTP_URL = "";
+  process.env.CAMPUS_SCRIPT_URL = "";
+  process.env.CAMPUS_SECRET = "";
   process.env.APP_ORIGIN = "http://127.0.0.1:5173";
   const { app } = await import("../src/app.js");
   const { db } = await import("../src/core.js");
@@ -24,10 +26,11 @@ test("verified shopper, cart merge, concurrency, ownership, reset and logout", a
   const files: string[] = [];
   async function mail(purpose: string) {
     for (const f of await readdir(".mail")) {
-      if (!f.includes(purpose)) continue;
+      if (files.includes(".mail/" + f) || !f.includes(purpose)) continue;
       const message = await readFile(".mail/" + f, "utf8");
       if (message.startsWith(email)) {
         files.push(".mail/" + f);
+        if (purpose === "VERIFY") return message.split("\n")[3].trim();
         return message.split("#")[1].split("\n")[0];
       }
     }
@@ -56,11 +59,47 @@ test("verified shopper, cart merge, concurrency, ownership, reset and logout", a
     ...customer,
     role: "ADMIN",
   }).expect(400);
-  await post("auth/register", { email, password, ...customer }).expect(200);
+  const signUp = () =>
+    post("auth/register", { email, password, ...customer }).expect(200);
+  const { challenge, retryAfter } = (await signUp()).body;
+  assert.equal(retryAfter, 60);
+  const waitOver = () =>
+    db.authToken.updateMany({
+      where: { user: { email }, purpose: "VERIFY" },
+      data: { resendAt: new Date(0) },
+    });
+  const retry = () => post("auth/resend-verification", { challenge });
+  const early = await retry().expect(429);
+  assert.ok(Number(early.headers["retry-after"]) > 0);
+  await post("auth/register", { email, password, ...customer }).expect(429);
   await post("auth/login", { email, password }).expect(403);
-  const token = await mail("VERIFY");
-  await post("auth/verify-email", { token, password }).expect(200);
-  await post("auth/verify-email", { token, password }).expect(400);
+  const original = await mail("VERIFY");
+  assert.match(original, /^\d{6}$/);
+  const attempt = (code: string) =>
+    post("auth/verify-email", { challenge, code });
+  const resend = () =>
+    post("auth/resend-verification", { challenge }).expect(200);
+  const wrong = original === "000000" ? "000001" : "000000";
+  for (let i = 0; i < 5; i++) await attempt(wrong).expect(400);
+  await attempt(original).expect(400);
+  await waitOver();
+  const competing = await Promise.all([retry(), retry()]);
+  assert.deepEqual(competing.map((r) => r.status).sort(), [200, 429]);
+  await retry().expect(429);
+  const expired = await mail("VERIFY");
+  await db.authToken.updateMany({
+    where: { user: { email }, purpose: "VERIFY" },
+    data: { expiresAt: new Date(0) },
+  });
+  await attempt(expired).expect(400);
+  await waitOver();
+  await resend();
+  const fresh = await mail("VERIFY");
+  if (fresh !== expired) await attempt(expired).expect(400);
+  const outcomes = await Promise.all([attempt(fresh), attempt(fresh)]);
+  assert.deepEqual(outcomes.map((r) => r.status).sort(), [200, 400]);
+  await attempt(fresh).expect(400);
+  await post("auth/resend-verification", { challenge }).expect(400);
   await post("auth/login", { email, password }).expect(200);
   const demo = await db.order.findUniqueOrThrow({
     where: { orderNumber: "DEMO-0" },
