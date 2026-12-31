@@ -1,3 +1,4 @@
+import { hooks, payments, adminPayments } from "./payments/routes.js";
 import "dotenv/config";
 import express from "express";
 import helmet from "helmet";
@@ -9,8 +10,9 @@ import cookies from "cookie-parser";
 import { z } from "zod";
 
 export const app = express();
+app.use(helmet());
+app.use("/api/webhooks", hooks);
 app.use(
-  helmet(),
   cookies(),
   (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -68,7 +70,10 @@ app.get("/api/products", async (_req, res) => {
   res.json(campaign);
 });
 
-app.use("/api", authenticated, shop);
+app.use("/api", authenticated);
+app.use("/api/payments", payments);
+app.use("/api/admin", adminPayments);
+app.use("/api", shop);
 app.use(
   (
     err: unknown,

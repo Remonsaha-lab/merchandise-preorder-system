@@ -1,3 +1,4 @@
+import { Payment } from "./Payment";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Store, Clock3, ChevronRight } from "lucide-react";
@@ -12,7 +13,7 @@ import {
   Failure,
 } from "./api";
 import { Contact } from "./Account";
-function Summary({ items, total }: { items: Item[]; total: number }) {
+export function Summary({ items, total }: { items: Item[]; total: number }) {
   return (
     <>
       <h2>Order summary</h2>
@@ -122,7 +123,7 @@ export function Checkout({ user, cart }: { user: User; cart?: Cart }) {
             pre-order. Payment is required to confirm it.
           </label>
           <p>
-            Payment processing is not enabled yet. This creates an unpaid order.
+            Next, choose a test payment gateway. No real money will be charged.
           </p>
           {error && (
             <p className="alert" role="alert">
@@ -147,15 +148,17 @@ const date = (s: string) =>
     timeStyle: "short",
   });
 const status = (o: Order) =>
-  o.paymentStatus === "EXPIRED"
-    ? "Expired"
-    : o.orderStatus === "CANCELLED"
-      ? "Cancelled"
-      : o.orderStatus === "COMPLETED"
-        ? "Collected"
-        : o.paymentStatus === "PENDING"
-          ? "Payment pending"
-          : o.paymentStatus.replaceAll("_", " ").toLowerCase();
+  o.paymentReviewRequired
+    ? "Payment review"
+    : o.paymentStatus === "EXPIRED"
+      ? "Expired"
+      : o.orderStatus === "CANCELLED"
+        ? "Cancelled"
+        : o.orderStatus === "COMPLETED"
+          ? "Collected"
+          : o.paymentStatus === "PENDING"
+            ? "Payment pending"
+            : o.paymentStatus.replaceAll("_", " ").toLowerCase();
 export function Orders() {
   const { pathname: path } = useLocation();
   const id = path.split("/")[2];
@@ -234,7 +237,11 @@ export function Orders() {
     );
   }
   const o = rows[0],
-    pending = status(o) === "Payment pending";
+    pending =
+      !o.paymentReviewRequired &&
+      o.orderStatus === "OPEN" &&
+      ["FAILED", "PENDING"].includes(o.paymentStatus);
+  if (path.startsWith("/payment/")) return <Payment order={o} />;
   async function cancel() {
     if (!confirm("Cancel this unpaid pre-order?")) return;
     try {
@@ -255,19 +262,28 @@ export function Orders() {
           </div>
           <h2>{o.orderNumber}</h2>
           <p>Placed {date(o.createdAt)}</p>
-          {pending && (
-            <>
-              <p>
-                Payment is unavailable in this preview. No money has been
-                charged. This order expires at {date(o.paymentExpiresAt)}.
-              </p>
-              {!path.startsWith("/payment/") && (
-                <Link to={"/payment/" + id}>View payment details</Link>
-              )}
-              <button className="clear" onClick={cancel}>
-                Cancel unpaid order
-              </button>
-            </>
+          {pending && <p>Payment window ends {date(o.paymentExpiresAt)}.</p>}
+          {o.gatewayOrders.length > 0 && (
+            <p>
+              {o.gatewayOrders[0].provider} ·{" "}
+              {o.gatewayOrders[0].environment === "simulate"
+                ? "Local simulation"
+                : "Test mode"}
+            </p>
+          )}
+          {(pending || o.gatewayOrders.length > 0) && (
+            <Link className="primary" to={"/payment/" + id}>
+              {pending
+                ? o.paymentStatus === "FAILED"
+                  ? "Retry payment"
+                  : "Continue payment"
+                : "View payment history"}
+            </Link>
+          )}
+          {pending && !o.gatewayOrders.length && (
+            <button className="clear" onClick={cancel}>
+              Cancel unpaid order
+            </button>
           )}
           {error && <p className="alert">{error}</p>}
           <footer>

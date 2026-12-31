@@ -160,6 +160,8 @@ const checkout = z
 const orderFields = {
   id: true,
   orderNumber: true,
+  paymentReviewRequired: true,
+  gatewayOrders: { select: { provider: true, environment: true } },
   totalAmount: true,
   createdAt: true,
   paymentExpiresAt: true,
@@ -258,14 +260,12 @@ shop.post("/orders", async (req, res) => {
     });
     return { id: order.id, replayed: false };
   });
-  res
-    .status(result.replayed ? 200 : 201)
-    .json(
-      await db.order.findUniqueOrThrow({
-        where: { id: result.id },
-        select: orderFields,
-      }),
-    );
+  res.status(result.replayed ? 200 : 201).json(
+    await db.order.findUniqueOrThrow({
+      where: { id: result.id },
+      select: orderFields,
+    }),
+  );
 });
 shop.use("/orders", async (_req, res, next) => {
   await db.order.updateMany({
@@ -301,6 +301,7 @@ shop.post("/orders/:id/cancel", async (req, res) => {
   const id = uuid.parse(req.params.id),
     userId = res.locals.uid;
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id=${id}::uuid AND "userId"=${userId}::uuid FOR UPDATE`;
     const changed = await tx.order.updateMany({
       where: {
         id,

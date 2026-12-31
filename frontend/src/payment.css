@@ -1,0 +1,99 @@
+.payHeading {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.payPanel small {
+  background: #edf4ff;
+  color: #245296;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+  padding: 6px 10px;
+}
+.provider {
+  width: 100%;
+  padding: 16px;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid #d4dfed;
+}
+.provider[aria-pressed="true"] {
+  background: #f1f7ff;
+  border-color: #245296;
+}
+.provider p,
+.attempts p {
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.radio {
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #bccddd;
+  margin-left: auto;
+  background: white;
+}
+.provider[aria-pressed="true"] .radio {
+  border: 5px solid #205097;
+}
+.logo {
+  background: #214b98;
+  color: white;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  font-style: italic;
+}
+.CASHFREE {
+  background: #6839b9;
+}
+.demo {
+  padding: 18px;
+  background: #f4f7fc;
+  border-radius: 12px;
+}
+.demo > * + * {
+  margin-top: 14px;
+}
+.demo button {
+  background: white;
+  padding: 8px 14px;
+}
+.attempts {
+  margin-top: 18px;
+}
+.attempts .between {
+  border-top: 1px solid #dee6f1;
+  padding-top: 14px;
+}
+.attempts .between > div:last-child {
+  text-align: right;
+  flex-shrink: 0;
+}
+.successIcon {
+  color: #008c90;
+  width: 44px;
+  height: 44px;
+}
+.payPanel .alert {
+  display: flex;
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .provider {
+    padding: 12px;
+    gap: 10px;
+  }
+  .payPanel small {
+    font-size: 9px;
+  }
+  .payPanel h2 {
+    font-size: 16px;
+  }
+}

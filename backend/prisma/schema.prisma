@@ -157,35 +157,39 @@ model Variant {
 }
 
 model Order {
-  customerName      String?
-  customerEmail     String?
-  customerPhone     String?
-  collegeName       String?
-  registrationId    String?
-  sourceCartId      String?        @db.Uuid
-  sourceCart        Cart?          @relation(fields: [sourceCartId], references: [id], onDelete: Restrict)
-  sourceCartVersion Int?
-  paymentExpiresAt  DateTime?      @db.Timestamptz(3)
-  termsAcceptedAt   DateTime?      @db.Timestamptz(3)
-  requestHash       String?
-  id                String         @id @default(uuid()) @db.Uuid
-  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
-  orderNumber       String         @unique
-  userId            String         @db.Uuid
-  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  campaignId        String         @db.Uuid
-  campaign          Campaign       @relation(fields: [campaignId], references: [id], onDelete: Restrict)
-  checkoutKey       String         @unique @db.Uuid
-  totalAmount       Int
-  currency          String         @default("INR") @db.Char(3)
-  paymentStatus     PayState       @default(PENDING)
-  orderStatus       OrderState     @default(OPEN)
-  paidAt            DateTime?      @db.Timestamptz(3)
-  items             OrderItem[]
-  gatewayOrders     GatewayOrder[]
-  receipt           Receipt?
-  collection        Collection?
+  successfulPaymentId   String?              @unique @db.Uuid
+  successfulPayment     Payment?             @relation("accepted", fields: [successfulPaymentId], references: [id], onDelete: Restrict)
+  paymentReviewRequired Boolean              @default(false)
+  discrepancies         PaymentDiscrepancy[]
+  customerName          String?
+  customerEmail         String?
+  customerPhone         String?
+  collegeName           String?
+  registrationId        String?
+  sourceCartId          String?              @db.Uuid
+  sourceCart            Cart?                @relation(fields: [sourceCartId], references: [id], onDelete: Restrict)
+  sourceCartVersion     Int?
+  paymentExpiresAt      DateTime?            @db.Timestamptz(3)
+  termsAcceptedAt       DateTime?            @db.Timestamptz(3)
+  requestHash           String?
+  id                    String               @id @default(uuid()) @db.Uuid
+  createdAt             DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @db.Timestamptz(3)
+  orderNumber           String               @unique
+  userId                String               @db.Uuid
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  campaignId            String               @db.Uuid
+  campaign              Campaign             @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  checkoutKey           String               @unique @db.Uuid
+  totalAmount           Int
+  currency              String               @default("INR") @db.Char(3)
+  paymentStatus         PayState             @default(PENDING)
+  orderStatus           OrderState           @default(OPEN)
+  paidAt                DateTime?            @db.Timestamptz(3)
+  items                 OrderItem[]
+  gatewayOrders         GatewayOrder[]
+  receipt               Receipt?
+  collection            Collection?
 
   @@unique([sourceCartId, sourceCartVersion])
   @@index([userId, createdAt])
@@ -212,41 +216,59 @@ model OrderItem {
   @@map("order_items")
 }
 
+enum GatewayState {
+  CREATING
+  READY
+  UNCERTAIN
+  FAILED
+}
+
 model GatewayOrder {
-  id             String    @id @default(uuid()) @db.Uuid
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
-  orderId        String    @db.Uuid
-  order          Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  provider       Provider
-  gatewayOrderId String?
-  amount         Int
-  currency       String    @default("INR") @db.Char(3)
-  status         Attempt   @default(INITIATED)
-  idempotencyKey String    @unique @db.Uuid
-  expiresAt      DateTime? @db.Timestamptz(3)
-  payments       Payment[]
+  environment     String       @default("fixture")
+  creationStatus  GatewayState @default(READY)
+  checkoutSession String?
+  lastCheckedAt   DateTime?    @db.Timestamptz(3)
+  failureReason   String?
+  id              String       @id @default(uuid()) @db.Uuid
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  orderId         String       @db.Uuid
+  order           Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider        Provider
+  gatewayOrderId  String?
+  amount          Int
+  currency        String       @default("INR") @db.Char(3)
+  status          Attempt      @default(INITIATED)
+  idempotencyKey  String       @unique @db.Uuid
+  expiresAt       DateTime?    @db.Timestamptz(3)
+  payments        Payment[]
 
   @@unique([provider, gatewayOrderId])
   @@unique([id, provider])
+  @@index([environment, lastCheckedAt])
   @@index([orderId])
   @@map("gateway_orders")
 }
 
 model Payment {
-  id                String         @id @default(uuid()) @db.Uuid
-  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
-  gatewayOrderId    String         @db.Uuid
-  gatewayOrder      GatewayOrder   @relation(fields: [gatewayOrderId, provider], references: [id, provider], onDelete: Restrict)
+  acceptedBy        Order?               @relation("accepted")
+  isDuplicate       Boolean              @default(false)
+  failureCode       String?
+  capturedAt        DateTime?            @db.Timestamptz(3)
+  discrepancies     PaymentDiscrepancy[]
+  id                String               @id @default(uuid()) @db.Uuid
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+  gatewayOrderId    String               @db.Uuid
+  gatewayOrder      GatewayOrder         @relation(fields: [gatewayOrderId, provider], references: [id, provider], onDelete: Restrict)
   provider          Provider
   providerPaymentId String
   amount            Int
-  currency          String         @default("INR") @db.Char(3)
+  currency          String               @default("INR") @db.Char(3)
   paymentMethod     Method?
-  status            Attempt        @default(INITIATED)
+  status            Attempt              @default(INITIATED)
   failureReason     String?
-  verifiedAt        DateTime?      @db.Timestamptz(3)
+  verifiedAt        DateTime?            @db.Timestamptz(3)
   refunds           Refund[]
   receipt           Receipt?
   events            WebhookEvent[]
@@ -311,6 +333,9 @@ model Collection {
 }
 
 model WebhookEvent {
+  payloadHash      String?
+  retryCount       Int        @default(0)
+  nextRetryAt      DateTime?  @db.Timestamptz(3)
   id               String     @id @default(uuid()) @db.Uuid
   createdAt        DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
@@ -326,6 +351,7 @@ model WebhookEvent {
   errorMessage     String?
 
   @@unique([provider, eventKey])
+  @@index([processingStatus, nextRetryAt])
   @@index([processingStatus])
   @@map("webhook_events")
 }
@@ -408,4 +434,21 @@ model CartItem {
 
   @@unique([cartId, variantId])
   @@map("cart_items")
+}
+
+model PaymentDiscrepancy {
+  id          String    @id @default(uuid()) @db.Uuid
+  orderId     String    @db.Uuid
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  paymentId   String?   @db.Uuid
+  payment     Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  fingerprint String    @unique
+  type        String
+  description String
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  resolvedAt  DateTime? @db.Timestamptz(3)
+  resolvedBy  String?   @db.Uuid
+
+  @@map("payment_discrepancies")
 }

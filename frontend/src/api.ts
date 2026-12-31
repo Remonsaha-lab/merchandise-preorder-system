@@ -48,6 +48,8 @@ export type Order = {
   orderNumber: string;
   orderStatus: string;
   paymentStatus: string;
+  paymentReviewRequired: boolean;
+  gatewayOrders: { provider: string; environment: string }[];
   totalAmount: number;
   items: Item[];
   createdAt: string;

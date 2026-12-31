@@ -1,6 +1,8 @@
 # Campus Supply
 
-Part 2 adds customer accounts, database-backed bags, checkout, unpaid orders and order history. Event admission stays free. The app does not track inventory or accept money.
+Part 3 adds test payments to the Campus Supply pre-order storefront. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+
+[Payment page](docs/payment.jpg) · [Mobile confirmation](docs/payment-mobile.jpg) · [Payment setup and testing](docs/payments.md)
 
 [Shopping bag](docs/bag.jpg) · [Desktop checkout](docs/checkout.jpg) · [Mobile checkout](docs/checkout-mobile.jpg)
 
@@ -50,6 +52,8 @@ erDiagram
  Order ||--o{ GatewayOrder : initiates
  GatewayOrder ||--o{ Payment : tracks
  Payment ||--o{ Refund : has
+ Order ||--o{ PaymentDiscrepancy : flags
+ Payment o|--o{ PaymentDiscrepancy : identifies
  Payment o|--o{ WebhookEvent : receives
  Payment ||--o| Receipt : funds
  Order ||--o| Receipt : generates
@@ -65,12 +69,12 @@ Fixtures include 14 demo users, 6 products, 22 variants and 13 orders. All provi
 
 For future schema changes run `npx prisma migrate dev --name change_name` in backend and review the generated SQL. Commit schema and migration files together. Apply migrations without seeds in deployment using `npx prisma migrate deploy`.
 
-## Try Part 2 locally
+## Try the storefront locally
 
-1. Upgrade an existing Part 1 checkout with `npm ci` and `npm run db:setup` after stopping any running development servers. The migration retains existing orders. Keep your existing backend/.env.
+1. Upgrade an existing checkout with `npm ci` and `npm run db:setup` after stopping any running development servers. The migrations retain existing orders. Keep your existing backend/.env.
 2. Run `npm run dev`. Add a size to your bag and choose **Sign in to checkout**. Create an account using a test email, a 10-digit Indian mobile number and a password of at least 15 characters.
 3. Without SMTP, local email messages are private text files in `backend/.mail/`. Open the latest VERIFY message and paste its complete link into the same browser, including the fragment. Confirm your password, then sign in. RESET messages work the same way. These files contain one-time secrets. Keep them private and remove test messages after use.
-4. Review the merged bag, edit quantities or sizes and proceed to checkout. Confirm the details and acknowledgement. The server records an unpaid order with a 15-minute deadline. No payment, receipt or QR code is issued. Orders past the deadline are marked expired when order endpoints are accessed.
+4. Review the merged bag, edit quantities or sizes and proceed to checkout. Confirm the details and acknowledgement. The server records an unpaid order with a 15-minute deadline. Pick Razorpay or Cashfree, choose Simulate and try Failure → Retry → Success in local mode. Use a new order for the other provider. No money changes hands and no collection QR is issued.
 5. Select your profile and **My orders** to inspect or cancel an eligible unpaid order. Sign out to return to guest shopping.
 
 For SMTP, set SMTP_URL and MAIL_FROM in backend/.env and restart. Set APP_ORIGIN to the exact frontend origin without a trailing slash. Production requires an HTTPS origin and SMTP. Serve the SPA and /api from the same origin with a history fallback. The local development UI uses http://127.0.0.1:5173. Verification links expire in 24 hours, reset links in 15 minutes and sessions after 7 days or 30 with Remember me.
@@ -84,6 +88,10 @@ All writes require JSON, the configured Origin and the custom header `X-Campus: 
 - GET /api/checkout/preview returns a quote and totalAmount in paise. POST /api/orders takes cartId, cartVersion, quote, expectedTotal, checkoutKey UUID, customer and termsAccepted. Reuse the same request on a network retry. A changed request or stale cart returns 409. A new order, item snapshots, cart clearing and audit entry commit together.
 - GET /api/orders and GET /api/orders/:id are owner-only. POST /api/orders/:id/cancel cancels an open unpaid order without a gateway attempt.
 
+## Payments
+
+See [sandbox setup and API details](docs/payments.md). Existing installations without PAYMENT_MODE default to test mode with no active gateways until configured. The sample .env uses explicit local simulation for an offline walkthrough.
+
 ## Next milestone
 
-Part 3 will add gateway orders and signed payment verification. Before enabling payments, coordinate expiry and cancellation with gateway reconciliation. Configure shared rate limiting if running multiple API processes. The included development server and local mail files are for local testing only.
+Digital receipts and one-time merchandise pickup are separate work. Only an accepted payment in the appropriate environment without an unresolved review flag should qualify. Never use simulated orders to authorise real pickup.
