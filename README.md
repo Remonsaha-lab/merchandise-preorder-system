@@ -1,6 +1,8 @@
 # Campus Supply
 
-Part 5 adds full merchandise refunds before pickup, administrator approval, gateway status checks and automatic QR invalidation. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+Part 6 adds admin payment reconciliation, merchandise sales reports and CSV downloads. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+
+[Sales and reconciliation guide](docs/reports.md) · [Admin dashboard preview](docs/sales-dashboard.png)
 
 [Refund setup, workflow and recovery](docs/refunds.md) · [Mobile admin preview](docs/refund-admin.png)
 

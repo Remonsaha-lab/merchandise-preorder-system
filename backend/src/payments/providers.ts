@@ -270,12 +270,20 @@ export async function createGateway(
     checkoutSession: z.string().min(1).parse(x.payment_session_id),
   };
 }
-export async function fetchAttempts(g: GatewayOrder) {
+export async function fetchAttempts(
+  g: GatewayOrder,
+): Promise<(Event & { refunded?: boolean })[]> {
   const remote = g.gatewayOrderId!;
   const path = "orders/" + encodeURIComponent(remote);
   if (g.provider === "RAZORPAY") {
     const result = await request(g.provider, path + "/payments");
-    const rows = z.array(z.unknown()).parse(result.items).map(razor);
+    const rows = z
+      .array(rz)
+      .parse(result.items)
+      .map((item) => ({
+        ...razor(item),
+        refunded: item.status === "refunded",
+      }));
     check(
       rows.every((i) => i.remote === remote),
       "Unexpected gateway order.",

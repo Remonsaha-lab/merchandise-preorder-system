@@ -1,3 +1,4 @@
+import { Reports } from "./Reports";
 import { RefundDesk } from "./Refunds";
 import { Scanner } from "./Collection";
 import {
@@ -324,6 +325,7 @@ function App() {
   const protectedPage = [
     "/collection",
     "/refunds",
+    "/reports",
     "/checkout",
     "/profile",
     "/change-password",
@@ -594,9 +596,13 @@ function App() {
           </>
         ) : protectedPage && !user ? (
           <Navigate to="/login" replace />
-        ) : path === "/refunds" ? (
+        ) : path === "/refunds" || path === "/reports" ? (
           user?.role === "ADMIN" ? (
-            <RefundDesk />
+            path === "/reports" ? (
+              <Reports />
+            ) : (
+              <RefundDesk />
+            )
           ) : (
             <p>Administrator access required.</p>
           )

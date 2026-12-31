@@ -162,9 +162,14 @@ export function Account({ user }: { user?: User }) {
             <p>Password saved. Sign in again.</p>
           )}
           {profile && user?.role === "ADMIN" && (
-            <Link className="primary" to="/refunds">
-              Manage refunds
-            </Link>
+            <>
+              <Link className="primary" to="/reports">
+                Sales & payments
+              </Link>
+              <Link className="primary" to="/refunds">
+                Manage refunds
+              </Link>
+            </>
           )}
           {profile && user && user.role !== "CUSTOMER" && (
             <Link className="primary" to="/collection">

@@ -1,3 +1,4 @@
+import { reports, reconcileGateway } from "./reports.js";
 import { Router, raw } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -307,6 +308,10 @@ adminPayments.use(async (_req, res, next) => {
   );
   next();
 });
+adminPayments.use(reports);
+adminPayments.post("/reports/:id/reconcile", limit, async (req, res) => {
+  res.json(await reconcileGateway(uuid.parse(req.params.id), res.locals.uid));
+});
 adminPayments.get("/payments", async (_req, res) => {
   res.json(
     await db.payment.findMany({
@@ -350,6 +355,8 @@ adminPayments.post("/payments/:id/reconcile", limit, async (req, res) => {
     where: { id: uuid.parse(req.params.id) },
     include: { gatewayOrder: true },
   });
-  await sync(pay.gatewayOrder, true);
-  res.json({ ok: true });
+  res.json({
+    ok: true,
+    ...(await reconcileGateway(pay.gatewayOrder.id, res.locals.uid)),
+  });
 });
