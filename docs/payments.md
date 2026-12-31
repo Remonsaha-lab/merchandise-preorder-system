@@ -43,4 +43,4 @@ Authenticated writes use the same Origin, JSON and X-Campus headers as checkout.
 | GET | /admin/webhooks or /admin/discrepancies | Recent events and flagged charges |
 | POST | /admin/payments/:id/reconcile | Recheck the gateway order for a local payment UUID |
 
-The admin endpoints are for inspection. Review flags require investigation before resolution. A complete admin dashboard, settlement matching, refunds and collection remain future work.
+The admin endpoints are for inspection. Review flags require investigation before resolution. A complete admin dashboard, settlement matching, and refunds remain future work. See [the test collection flow](collection.md).

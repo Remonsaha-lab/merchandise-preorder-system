@@ -105,6 +105,8 @@ test("test gateway contracts with mocked provider HTTP and actual PostgreSQL tra
           },
         },
       }),
+      db.receipt.deleteMany({ where: { order: { userId } } }),
+      db.collection.deleteMany({ where: { order: { userId } } }),
       db.order.updateMany({
         where: { userId },
         data: { successfulPaymentId: null },
@@ -235,6 +237,8 @@ test("test gateway contracts with mocked provider HTTP and actual PostgreSQL tra
     await hook(failed, "FAILED").expect(200);
     const paid = await get();
     assert.equal(paid.paymentStatus, "PAID");
+    assert.equal(await db.receipt.count({ where: { orderId } }), 1);
+    assert.equal(await db.collection.count({ where: { orderId } }), 1);
     assert.equal(
       await db.auditLog.count({
         where: { entityId: orderId, action: "PAYMENT_ACCEPTED" },

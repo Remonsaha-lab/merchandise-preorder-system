@@ -21,6 +21,7 @@ export async function api<T>(
   return data;
 }
 export type User = {
+  role: "VOLUNTEER" | "ADMIN" | "CUSTOMER";
   id: string;
   fullName: string;
   email: string;

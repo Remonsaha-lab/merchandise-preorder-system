@@ -1,3 +1,4 @@
+import { issue } from "../fulfilment.js";
 import type {
   Prisma,
   Provider,
@@ -113,6 +114,7 @@ export async function record(p: Provider, e: Event, hook?: WebhookEvent) {
             paidAt: now,
           },
         });
+        await issue(tx, o.id, paymentId, o.totalAmount, o.orderNumber);
         await tx.gatewayOrder.update({
           where: { id: g.id },
           data: { status: "SUCCESS" },

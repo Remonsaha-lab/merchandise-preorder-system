@@ -1,6 +1,6 @@
 # Campus Supply
 
-Part 3 adds test payments to the Campus Supply pre-order storefront. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+Part 4 adds downloadable receipts, QR pickup passes and a staff collection desk to the Campus Supply pre-order storefront. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
 
 [Payment page](docs/payment.jpg) · [Mobile confirmation](docs/payment-mobile.jpg) · [Payment setup and testing](docs/payments.md)
 
@@ -92,6 +92,10 @@ All writes require JSON, the configured Origin and the custom header `X-Campus: 
 
 See [sandbox setup and API details](docs/payments.md). Existing installations without PAYMENT_MODE default to test mode with no active gateways until configured. The sample .env uses explicit local simulation for an offline walkthrough.
 
-## Next milestone
+## Receipts and collection
 
-Digital receipts and one-time merchandise pickup are separate work. Only an accepted payment in the appropriate environment without an unresolved review flag should qualify. Never use simulated orders to authorise real pickup.
+[Part 4 walkthrough](docs/collection.md) · [Sample PDF with a used test code](docs/sample-receipt.pdf) · [Staff preview](docs/collection-desk.jpg)
+
+After a verified test payment, open **Receipt & pickup QR**. Use a separate browser profile for the volunteer. To create a local simulation-only volunteer run `npm run demo:volunteer -w backend`. The command saves a random login in backend/.mail. Open **My profile → Open collection desk** to review the item list and confirm once.
+
+The original receipt and collection tables already enforce one record per order. No new migration is required for Part 4. Keep backend/.pickup-key private and stable across restarts. Set PICKUP_SECRET on shared servers. All payments and collections remain test-only.

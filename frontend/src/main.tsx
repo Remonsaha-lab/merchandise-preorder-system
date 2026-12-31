@@ -1,3 +1,4 @@
+import { Scanner } from "./Collection";
 import {
   BrowserRouter,
   Link,
@@ -320,6 +321,7 @@ function App() {
     nav(user ? "/checkout" : "/login");
   }
   const protectedPage = [
+    "/collection",
     "/checkout",
     "/profile",
     "/change-password",
@@ -590,6 +592,12 @@ function App() {
           </>
         ) : protectedPage && !user ? (
           <Navigate to="/login" replace />
+        ) : path === "/collection" ? (
+          user && user.role !== "CUSTOMER" ? (
+            <Scanner />
+          ) : (
+            <p>Staff access required.</p>
+          )
         ) : path === "/checkout" && user ? (
           <Checkout user={user} cart={cart} />
         ) : /^\/(orders|payment)(\/|$)/.test(path) ? (

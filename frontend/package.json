@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.544.0",
     "react": "^19",
     "react-dom": "^19",

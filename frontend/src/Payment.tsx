@@ -265,7 +265,7 @@ export function Payment({ order: o }: { order: Order }) {
                   Your test pre-order is confirmed. No real money was charged.
                 </p>
                 <Link to={"/orders/" + orderId}>
-                  View order details <ArrowRight />
+                  Receipt & pickup QR <ArrowRight />
                 </Link>
               </>
             ) : closed ? (

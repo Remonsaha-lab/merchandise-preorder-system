@@ -136,6 +136,11 @@ export function Account({ user }: { user?: User }) {
           {login && location.search === "?changed=1" && (
             <p>Password saved. Sign in again.</p>
           )}
+          {profile && user && user.role !== "CUSTOMER" && (
+            <Link className="primary" to="/collection">
+              Open collection desk
+            </Link>
+          )}
           {profile && (
             <Link to="/orders">
               <Package /> My orders

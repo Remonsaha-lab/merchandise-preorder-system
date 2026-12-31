@@ -1,0 +1,82 @@
+.pass {
+  text-align: center;
+}
+.pass img {
+  margin: 14px auto 4px;
+  width: min(100%, 256px);
+  image-rendering: pixelated;
+}
+.pass .date,
+.pass button {
+  margin-inline: auto;
+}
+.pass .paper {
+  border-top: 1px dashed #ccd9ea;
+  text-align: left;
+  padding-top: 18px;
+  font-size: 13px;
+}
+.pass > p {
+  font-size: 13px;
+}
+.pass small {
+  padding: 5px 9px;
+  font-weight: 600;
+}
+.pickupNote {
+  background: #e6f7f5;
+  color: #006b66;
+  padding: 18px;
+  border-radius: 10px;
+}
+.desk {
+  max-width: 980px;
+  margin: auto;
+}
+.desk h1 {
+  margin-top: 20px;
+}
+.desk .split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+.desk video {
+  width: 100%;
+  border-radius: 12px;
+}
+.desk .panel .file {
+  display: flex;
+  position: relative;
+  justify-content: center;
+  border: 1px solid #ccd9ea;
+  border-radius: 9px;
+  padding: 12px;
+  cursor: pointer;
+}
+.desk .file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.desk .file:focus-within {
+  outline: 2px solid #008c90;
+}
+.desk form {
+  padding-top: 18px;
+  border-top: 1px solid #dee6f1;
+}
+@media (max-width: 790px) {
+  .desk .split {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 880px) {
+  .split:has(> .pass) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .split > .pass {
+    order: -1;
+  }
+}

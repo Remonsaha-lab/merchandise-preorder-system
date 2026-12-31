@@ -1,3 +1,4 @@
+import { Receipt } from "./Collection";
 import { Payment } from "./Payment";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -158,7 +159,8 @@ const status = (o: Order) =>
           ? "Collected"
           : o.paymentStatus === "PENDING"
             ? "Payment pending"
-            : o.paymentStatus.replaceAll("_", " ").toLowerCase();
+            : o.paymentStatus.charAt(0) +
+              o.paymentStatus.slice(1).replaceAll("_", " ").toLowerCase();
 export function Orders() {
   const { pathname: path } = useLocation();
   const id = path.split("/")[2];
@@ -242,6 +244,9 @@ export function Orders() {
       o.orderStatus === "OPEN" &&
       ["FAILED", "PENDING"].includes(o.paymentStatus);
   if (path.startsWith("/payment/")) return <Payment order={o} />;
+  const receipt =
+    ["PAID", "REFUND_PENDING", "REFUNDED"].includes(o.paymentStatus) &&
+    o.gatewayOrders.some((g) => ["test", "simulate"].includes(g.environment));
   async function cancel() {
     if (!confirm("Cancel this unpaid pre-order?")) return;
     try {
@@ -255,57 +260,68 @@ export function Orders() {
     <>
       <Link to="/orders">← My orders</Link>
       <div className="split">
-        <div className="panel">
-          <div className="date">
-            <Clock3 />
-            {status(o)}
-          </div>
-          <h2>{o.orderNumber}</h2>
-          <p>Placed {date(o.createdAt)}</p>
-          {pending && <p>Payment window ends {date(o.paymentExpiresAt)}.</p>}
-          {o.gatewayOrders.length > 0 && (
-            <p>
-              {o.gatewayOrders[0].provider} ·{" "}
-              {o.gatewayOrders[0].environment === "simulate"
-                ? "Local simulation"
-                : "Test mode"}
-            </p>
-          )}
-          {(pending || o.gatewayOrders.length > 0) && (
-            <Link className="primary" to={"/payment/" + id}>
-              {pending
-                ? o.paymentStatus === "FAILED"
-                  ? "Retry payment"
-                  : "Continue payment"
-                : "View payment history"}
-            </Link>
-          )}
-          {pending && !o.gatewayOrders.length && (
-            <button className="clear" onClick={cancel}>
-              Cancel unpaid order
-            </button>
-          )}
-          {error && <p className="alert">{error}</p>}
-          <footer>
-            <Store />
-            <div>
-              <b>Event pickup</b>
-              <p>
-                {o.customerName}
-                <br />
-                {o.customerEmail}
-                <br />
-                {o.customerPhone}
-              </p>
+        <div>
+          <div className="panel">
+            <div className="date">
+              <Clock3 />
+              {status(o)}
             </div>
-          </footer>
+            <h2>{o.orderNumber}</h2>
+            <p>Placed {date(o.createdAt)}</p>
+            {pending && <p>Payment window ends {date(o.paymentExpiresAt)}.</p>}
+            {o.gatewayOrders.length > 0 && (
+              <p>
+                {o.gatewayOrders[0].provider} ·{" "}
+                {o.gatewayOrders[0].environment === "simulate"
+                  ? "Local simulation"
+                  : "Test mode"}
+              </p>
+            )}
+            {(pending || o.gatewayOrders.length > 0) && (
+              <Link className="primary" to={"/payment/" + id}>
+                {pending
+                  ? o.paymentStatus === "FAILED"
+                    ? "Retry payment"
+                    : "Continue payment"
+                  : "View payment history"}
+              </Link>
+            )}
+            {pending && !o.gatewayOrders.length && (
+              <button className="clear" onClick={cancel}>
+                Cancel unpaid order
+              </button>
+            )}
+            {error && <p className="alert">{error}</p>}
+            <footer>
+              <Store />
+              <div>
+                <b>Event pickup</b>
+                <p>
+                  {o.customerName}
+                  <br />
+                  {o.customerEmail}
+                  <br />
+                  {o.customerPhone}
+                </p>
+              </div>
+            </footer>
+          </div>
+          {receipt && (
+            <div className="panel" style={{ marginTop: 18 }}>
+              <Summary items={o.items} total={o.totalAmount} />
+            </div>
+          )}
         </div>
-        <div className="panel">
-          <Summary items={o.items} total={o.totalAmount} />
-          <Link to="/" className="primary">
-            Continue shopping
-          </Link>
-        </div>
+        {receipt ? (
+          <Receipt order={o} />
+        ) : (
+          <div className="panel">
+            <Summary items={o.items} total={o.totalAmount} />
+            <Link to="/" className="primary">
+              Continue shopping
+            </Link>
+          </div>
+        )}
       </div>
     </>
   );
