@@ -7,7 +7,8 @@
     "build": "tsc",
     "test": "tsx --test tests/*.test.ts",
     "setup": "prisma generate && prisma migrate deploy && prisma db seed",
-    "demo:volunteer": "tsx src/demo-volunteer.ts"
+    "demo:volunteer": "tsx src/demo-volunteer.ts",
+    "demo:admin": "tsx src/demo-volunteer.ts admin"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

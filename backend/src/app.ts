@@ -1,3 +1,4 @@
+import { refunds } from "./refunds.js";
 import { pickup } from "./pickup.js";
 import { hooks, payments, adminPayments } from "./payments/routes.js";
 import "dotenv/config";
@@ -73,6 +74,7 @@ app.get("/api/products", async (_req, res) => {
 
 app.use("/api", authenticated);
 app.use("/api/payments", payments);
+app.use("/api", refunds);
 app.use("/api/admin", adminPayments);
 app.use("/api", pickup);
 app.use("/api", shop);

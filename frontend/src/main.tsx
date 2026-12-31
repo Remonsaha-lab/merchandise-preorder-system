@@ -1,3 +1,4 @@
+import { RefundDesk } from "./Refunds";
 import { Scanner } from "./Collection";
 import {
   BrowserRouter,
@@ -322,6 +323,7 @@ function App() {
   }
   const protectedPage = [
     "/collection",
+    "/refunds",
     "/checkout",
     "/profile",
     "/change-password",
@@ -592,6 +594,12 @@ function App() {
           </>
         ) : protectedPage && !user ? (
           <Navigate to="/login" replace />
+        ) : path === "/refunds" ? (
+          user?.role === "ADMIN" ? (
+            <RefundDesk />
+          ) : (
+            <p>Administrator access required.</p>
+          )
         ) : path === "/collection" ? (
           user && user.role !== "CUSTOMER" ? (
             <Scanner />

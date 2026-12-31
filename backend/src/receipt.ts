@@ -178,7 +178,14 @@ export async function renderReceipt(o: Details) {
     header();
     y = 185;
   }
-  text("Total paid (test)", 38, y + 12, 210, 14, true);
+  text(
+    o.paymentStatus === "REFUNDED" ? "Refunded (test)" : "Total paid (test)",
+    38,
+    y + 12,
+    210,
+    14,
+    true,
+  );
   text(money(receipt.amount), 253, y + 8, 304, 18, true, teal, true);
   y += 59;
   doc.roundedRect(38, y, 519, 174, 12).fill("#EFF6FC");

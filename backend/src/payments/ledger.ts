@@ -1,10 +1,5 @@
 import { issue } from "../fulfilment.js";
-import type {
-  Prisma,
-  Provider,
-  WebhookEvent,
-  GatewayOrder,
-} from "@prisma/client";
+import type { Provider, WebhookEvent, GatewayOrder } from "@prisma/client";
 import { db, check, digest, Problem } from "../core.js";
 import {
   type Event,
@@ -17,10 +12,9 @@ import {
   parseWebhook,
 } from "./providers.js";
 
-export async function lockOrder(tx: Prisma.TransactionClient, id: string) {
-  await tx.$queryRaw`SELECT id FROM orders WHERE id=${id}::uuid FOR UPDATE`;
-  return tx.order.findUniqueOrThrow({ where: { id } });
-}
+import { lockOrder } from "./orderLock.js";
+export { lockOrder };
+import { applyRefund, refundWebhook } from "./refundLedger.js";
 const openAttempts = ["AUTHORIZED", "PENDING", "INITIATED"];
 export async function record(p: Provider, e: Event, hook?: WebhookEvent) {
   return db.$transaction(async (tx) => {
@@ -183,7 +177,9 @@ export async function record(p: Provider, e: Event, hook?: WebhookEvent) {
 export async function processHook(row: WebhookEvent) {
   if (row.processingStatus === "PROCESSED") return;
   try {
-    await record(row.provider, eventSchema.parse(row.payload), row);
+    if ((row.payload as { kind?: string })?.kind === "refund")
+      await applyRefund(row.provider, row.payload, row);
+    else await record(row.provider, eventSchema.parse(row.payload), row);
   } catch (err) {
     await db.webhookEvent.updateMany({
       where: { id: row.id, processingStatus: { not: "PROCESSED" } },
@@ -207,7 +203,7 @@ export async function receive(
   eventId?: string,
 ) {
   verify(p, bytes, stamp, sig);
-  const parsed = parseWebhook(p, bytes);
+  const parsed = parseWebhook(p, bytes) ?? refundWebhook(p, bytes);
   if (!parsed) return;
   const { type, item } = parsed;
   const payloadHash = digest(JSON.stringify(item));

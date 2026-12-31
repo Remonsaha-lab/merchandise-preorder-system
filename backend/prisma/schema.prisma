@@ -51,6 +51,7 @@ enum Attempt {
 }
 
 enum RefundState {
+  REJECTED
   REQUESTED
   PROCESSING
   SUCCESS
@@ -280,6 +281,10 @@ model Payment {
 }
 
 model Refund {
+  decisionNote     String?
+  decidedAt        DateTime?   @db.Timestamptz(3)
+  providerStatus   String?
+  checkedAt        DateTime?   @db.Timestamptz(3)
   id               String      @id @default(uuid()) @db.Uuid
   createdAt        DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @db.Timestamptz(3)
@@ -290,11 +295,12 @@ model Refund {
   amount           Int
   reason           String
   status           RefundState @default(REQUESTED)
-  approvedById     String      @db.Uuid
-  approvedBy       User        @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  approvedById     String?     @db.Uuid
+  approvedBy       User?       @relation(fields: [approvedById], references: [id], onDelete: Restrict)
   processedAt      DateTime?   @db.Timestamptz(3)
 
   @@unique([paymentId, providerRefundId])
+  @@index([status, checkedAt])
   @@map("refunds")
 }
 

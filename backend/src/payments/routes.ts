@@ -297,7 +297,14 @@ if (simulated)
 export const adminPayments = Router();
 adminPayments.use(async (_req, res, next) => {
   const user = await db.user.findUnique({ where: { id: res.locals.uid } });
-  check(user?.role === "ADMIN", "Admin only.", 403);
+  check(
+    user?.role === "ADMIN" &&
+      user.isActive &&
+      user.emailVerifiedAt &&
+      (simulated || !user.email.endsWith("@example.invalid")),
+    "Admin only.",
+    403,
+  );
   next();
 });
 adminPayments.get("/payments", async (_req, res) => {

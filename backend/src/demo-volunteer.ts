@@ -14,11 +14,16 @@ async function create() {
     throw Error(
       "Practice volunteer requires local PostgreSQL and PAYMENT_MODE=simulate.",
     );
-  const email = "desk-" + secret().slice(0, 10) + "@example.invalid";
+  const admin = process.argv[2] === "admin";
+  const email =
+    (admin ? "refunds-" : "desk-") + secret().slice(0, 10) + "@example.invalid";
   const password = secret().slice(0, 32);
   const passwordHash = await hash(password);
   await mkdir(".mail", { recursive: true, mode: 0o700 });
-  const path = ".mail/volunteer-" + email.split("@")[0] + ".txt";
+  const path =
+    (admin ? ".mail/admin-" : ".mail/volunteer-") +
+    email.split("@")[0] +
+    ".txt";
   await writeFile(path, email + "\n" + password + "\n", {
     flag: "wx",
     mode: 0o600,
@@ -26,10 +31,10 @@ async function create() {
   await db.user.create({
     data: {
       email,
-      fullName: "Practice volunteer",
+      fullName: admin ? "Practice admin" : "Practice volunteer",
       passwordHash,
       emailVerifiedAt: new Date(),
-      role: "VOLUNTEER",
+      role: admin ? "ADMIN" : "VOLUNTEER",
     },
   });
   console.log(

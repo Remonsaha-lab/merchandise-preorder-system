@@ -176,17 +176,22 @@ export function Payment({ order: o }: { order: Order }) {
   const closed = !remaining || state.orderStatus !== "OPEN";
   const blocked =
     state.review || (!!state.environment && state.environment !== state.mode);
+  const refund = state.status.startsWith("REFUND");
   const title = blocked
     ? "Payment review"
-    : paid
-      ? "Payment successful"
-      : closed
-        ? "Payment window closed"
-        : pending || waiting
-          ? "Verifying payment"
-          : state.status === "FAILED"
-            ? "Payment unsuccessful"
-            : "Complete payment";
+    : refund
+      ? state.status === "REFUNDED"
+        ? "Refunded"
+        : "Refund in progress"
+      : paid
+        ? "Payment successful"
+        : closed
+          ? "Payment window closed"
+          : pending || waiting
+            ? "Verifying payment"
+            : state.status === "FAILED"
+              ? "Payment unsuccessful"
+              : "Complete payment";
   async function start() {
     if (busy) return;
     lock(true);
@@ -257,6 +262,8 @@ export function Payment({ order: o }: { order: Order }) {
                 Please contact the organiser before trying another payment. This
                 transaction requires review.
               </p>
+            ) : refund ? (
+              <Link to={"/orders/" + orderId}>View refund details</Link>
             ) : paid ? (
               <>
                 <CheckCircle2 className="successIcon" />
@@ -373,7 +380,7 @@ export function Payment({ order: o }: { order: Order }) {
                 </p>
               </>
             )}
-            {state.provider && !sim && !paid && !blocked && (
+            {state.provider && !sim && !paid && !refund && !blocked && (
               <button className="clear" disabled={busy} onClick={refresh}>
                 <RefreshCw />
                 Check payment status

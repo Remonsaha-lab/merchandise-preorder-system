@@ -86,7 +86,7 @@ const cf = z.object({
   payment_status: z.string(),
   payment_group: z.string().nullish(),
 });
-function paise(amount: string | number) {
+export function paise(amount: string | number) {
   const parts = String(amount).split(".");
   check(/^\d+(\.\d{1,2})?$/.test(String(amount)), "Invalid amount.", 400);
   return Number(parts[0]) * 100 + Number((parts[1] || "").padEnd(2, "0"));
@@ -173,7 +173,12 @@ export function parseWebhook(p: Provider, bytes: Buffer) {
   return { type, item };
 }
 
-async function request(p: Provider, path: string, data?: object, key?: string) {
+export async function request(
+  p: Provider,
+  path: string,
+  data?: object,
+  key?: string,
+) {
   check(!simulated && providers.includes(p), "Sandbox is not configured.", 503);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -191,6 +196,7 @@ async function request(p: Provider, path: string, data?: object, key?: string) {
       "x-api-version": "2025-01-01",
       ...(key ? { "x-idempotency-key": key } : {}),
     });
+  if (p === "RAZORPAY" && key) headers["X-Refund-Idempotency"] = key;
   const url =
     (p === "RAZORPAY"
       ? "https://api.razorpay.com/v1/"

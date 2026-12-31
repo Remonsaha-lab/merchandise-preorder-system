@@ -95,11 +95,14 @@ export function blocked(o: Details) {
     p = o.successfulPayment;
   if (!accepted(o) || !p) return "Payment is not verified in this environment.";
   if (c?.status === "COLLECTED" || c?.collectedAt) return "Already collected";
+  if (o.paymentStatus === "REFUNDED") return "Refunded · pass revoked";
+  if (o.paymentStatus === "REFUND_PENDING")
+    return "Refund pending · pickup paused";
   if (o.paymentReviewRequired) return "Payment under review";
   if (
     o.paymentStatus !== "PAID" ||
     o.orderStatus !== "CONFIRMED" ||
-    p.refunds.some((r) => r.status !== "FAILED")
+    p.refunds.some((r) => r.status !== "FAILED" && r.status !== "REJECTED")
   )
     return "Order is not eligible for pickup.";
   if (

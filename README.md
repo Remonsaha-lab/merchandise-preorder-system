@@ -1,6 +1,8 @@
 # Campus Supply
 
-Part 4 adds downloadable receipts, QR pickup passes and a staff collection desk to the Campus Supply pre-order storefront. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+Part 5 adds full merchandise refunds before pickup, administrator approval, gateway status checks and automatic QR invalidation. Event admission stays free. No stock is tracked. Only local simulations and gateway test environments are supported.
+
+[Refund setup, workflow and recovery](docs/refunds.md) · [Mobile admin preview](docs/refund-admin.png)
 
 [Payment page](docs/payment.jpg) · [Mobile confirmation](docs/payment-mobile.jpg) · [Payment setup and testing](docs/payments.md)
 
@@ -59,7 +61,7 @@ erDiagram
  Order ||--o| Receipt : generates
  Order ||--o| Collection : permits
  User o|--o{ Collection : confirms
- User ||--o{ Refund : approves
+ User o|--o{ Refund : approves
  User o|--o{ AuditLog : records
 ```
 

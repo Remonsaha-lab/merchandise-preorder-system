@@ -1,0 +1,46 @@
+.panel.refunds {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.refunds textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  min-height: 82px;
+  font: inherit;
+  border: 1px solid #ccdce9;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 8px 0 16px;
+  color: inherit;
+}
+.refunds .between {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.refunds .between .primary {
+  width: auto;
+  margin: 0;
+}
+.refundDetail {
+  background: #eff7ff;
+  border-radius: 12px;
+  padding: 16px;
+}
+.refundDetail p {
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+.refunds small {
+  color: #48647e;
+}
+.refundSearch {
+  display: block;
+  background: white;
+  border: 1px solid #ccdce9;
+  padding: 12px 15px;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+}

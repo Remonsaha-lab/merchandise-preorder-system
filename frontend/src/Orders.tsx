@@ -1,3 +1,4 @@
+import { RefundPanel } from "./Refunds";
 import { Receipt } from "./Collection";
 import { Payment } from "./Payment";
 import { useEffect, useState } from "react";
@@ -153,14 +154,18 @@ const status = (o: Order) =>
     ? "Payment review"
     : o.paymentStatus === "EXPIRED"
       ? "Expired"
-      : o.orderStatus === "CANCELLED"
-        ? "Cancelled"
-        : o.orderStatus === "COMPLETED"
-          ? "Collected"
-          : o.paymentStatus === "PENDING"
-            ? "Payment pending"
-            : o.paymentStatus.charAt(0) +
-              o.paymentStatus.slice(1).replaceAll("_", " ").toLowerCase();
+      : o.paymentStatus === "REFUNDED"
+        ? "Refunded"
+        : o.paymentStatus === "REFUND_PENDING"
+          ? "Refund pending"
+          : o.orderStatus === "CANCELLED"
+            ? "Cancelled"
+            : o.orderStatus === "COMPLETED"
+              ? "Collected"
+              : o.paymentStatus === "PENDING"
+                ? "Payment pending"
+                : o.paymentStatus.charAt(0) +
+                  o.paymentStatus.slice(1).replaceAll("_", " ").toLowerCase();
 export function Orders() {
   const { pathname: path } = useLocation();
   const id = path.split("/")[2];
@@ -180,7 +185,7 @@ export function Orders() {
       }
     }
     load();
-    const timer = setInterval(load, 60000);
+    const timer = setInterval(load, id ? 12000 : 60000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -311,9 +316,10 @@ export function Orders() {
               <Summary items={o.items} total={o.totalAmount} />
             </div>
           )}
+          {receipt && <RefundPanel order={o} />}
         </div>
         {receipt ? (
-          <Receipt order={o} />
+          <Receipt key={o.paymentStatus} order={o} />
         ) : (
           <div className="panel">
             <Summary items={o.items} total={o.totalAmount} />
